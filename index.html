@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Blood Pressure Checker</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --text: #222;
+      --muted: #6b7280;
+      --ok: #22c55e;
+      --elev: #f59e0b;
+      --s1: #f97316;
+      --s2: #ef4444;
+      --crisis: #b91c1c;
+      --low: #06b6d4;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      background: radial-gradient(circle at 20% 20%, #e9f0ff, transparent 40%),
+                  radial-gradient(circle at 80% 0%, #fff4e6, transparent 35%),
+                  var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+    .card {
+      width: 100%;
+      max-width: 720px;
+      background: var(--card);
+      border-radius: 16px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+      padding: 20px;
+    }
+    header { text-align: center; margin-bottom: 18px; }
+    h1 { margin: 0 0 6px; font-size: 1.6rem; }
+    p.sub { margin: 0; color: var(--muted); font-size: .95rem; }
+
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .field { display: flex; flex-direction: column; }
+    label { font-size: .9rem; margin-bottom: 6px; color: var(--muted); }
+    input[type="number"] {
+      padding: 12px 14px;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      font-size: 1rem;
+      outline: none;
+    }
+    input[type="number"]:focus { border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59,130,246,.15); }
+
+    .actions { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+    button {
+      padding: 10px 14px;
+      border: 0; border-radius: 10px; cursor: pointer; font-weight: 600;
+      background: #111827; color: #fff;
+    }
+    button.secondary { background: #f3f4f6; color: #111827; }
+
+    .result { margin-top: 18px; padding: 16px; border-radius: 12px; border: 1px dashed #e5e7eb; }
+    .badge { display: inline-block; padding: 6px 10px; border-radius: 999px; font-size: .85rem; font-weight: 700; color: #fff; }
+    .hint { margin-top: 8px; color: var(--muted); font-size: .92rem; }
+
+    .legend { margin-top: 18px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .legend .row { display: flex; align-items: center; gap: 8px; font-size: .9rem; }
+    .dot { width: 12px; height: 12px; border-radius: 50%; }
+
+    footer { margin-top: 14px; font-size: .8rem; color: var(--muted); }
+    .warn { color: var(--crisis); font-weight: 700; }
+
+    @media (max-width: 560px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <header>
+      <h1>Blood Pressure Checker</h1>
+      <p class="sub">Enter your reading (in mmHg). This tool is for education only—not medical advice.</p>
+    </header>
+
+    <div class="grid">
+      <div class="field">
+        <label for="sys">Systolic (top)</label>
+        <input id="sys" type="number" inputmode="numeric" placeholder="e.g., 118" min="50" max="260" />
+      </div>
+      <div class="field">
+        <label for="dia">Diastolic (bottom)</label>
+        <input id="dia" type="number" inputmode="numeric" placeholder="e.g., 76" min="30" max="180" />
+      </div>
+    </div>
+
+    <div class="actions">
+      <button id="checkBtn">Check BP</button>
+      <button class="secondary" id="clearBtn" type="button">Clear</button>
+    </div>
+
+    <div class="result" id="result" hidden>
+      <div id="statusLine"></div>
+      <div class="hint" id="advice"></div>
+    </div>
+
+    <div class="legend">
+      <div class="row"><span class="dot" style="background: var(--ok)"></span> Normal: <span style="margin-left:4px">&lt; 120 / &lt; 80</span></div>
+      <div class="row"><span class="dot" style="background: var(--elev)"></span> Elevated: 120–129 / &lt; 80</div>
+      <div class="row"><span class="dot" style="background: var(--s1)"></span> Stage 1: 130–139 or 80–89</div>
+      <div class="row"><span class="dot" style="background: var(--s2)"></span> Stage 2: ≥ 140 or ≥ 90</div>
+      <div class="row"><span class="dot" style="background: var(--crisis)"></span> Crisis: ≥ 180 and/or ≥ 120</div>
+      <div class="row"><span class="dot" style="background: var(--low)"></span> Low BP: &lt; 90 and/or &lt; 60</div>
+    </div>
+
+    <footer>
+      If your result shows <span class="warn">Hypertensive Crisis</span> and you have symptoms (chest pain, shortness of breath, confusion, severe headache), seek emergency care.
+    </footer>
+  </div>
+
+  <script>
+    const sysEl = document.getElementById('sys');
+    const diaEl = document.getElementById('dia');
+    const resBox = document.getElementById('result');
+    const statusLine = document.getElementById('statusLine');
+    const adviceEl = document.getElementById('advice');
+    const checkBtn = document.getElementById('checkBtn');
+    const clearBtn = document.getElementById('clearBtn');
+
+    function classifyBP(sys, dia) {
+      // Basic validation
+      if (isNaN(sys) || isNaN(dia)) return { label: 'Enter valid numbers', color: '#111827', tip: 'Please fill in both fields with numbers.' };
+      if (sys < 50 || sys > 260 || dia < 30 || dia > 180) {
+        return { label: 'Out of range', color: '#111827', tip: 'Values look unusual. Recheck your device and enter realistic numbers.' };
+      }
+
+      // Crisis first
+      if (sys >= 180 || dia >= 120) {
+        return { label: 'Hypertensive Crisis', color: getComputedStyle(document.documentElement).getPropertyValue('--crisis'), tip: 'Rest, recheck after 5 minutes. If still very high or you have symptoms, seek emergency care.' };
+      }
+      // Stage 2
+      if (sys >= 140 || dia >= 90) {
+        return { label: 'Hypertension Stage 2', color: getComputedStyle(document.documentElement).getPropertyValue('--s2'), tip: 'Schedule a medical review. Lifestyle changes and medication may be needed.' };
+      }
+      // Stage 1
+      if ((sys >= 130 && sys <= 139) || (dia >= 80 && dia <= 89)) {
+        return { label: 'Hypertension Stage 1', color: getComputedStyle(document.documentElement).getPropertyValue('--s1'), tip: 'Monitor regularly, reduce salt, be active, discuss with a clinician.' };
+      }
+      // Elevated
+      if (sys >= 120 && sys <= 129 && dia < 80) {
+        return { label: 'Elevated', color: getComputedStyle(document.documentElement).getPropertyValue('--elev'), tip: 'Adopt heart-healthy habits and recheck in a few days.' };
+      }
+      // Low BP
+      if (sys < 90 || dia < 60) {
+        return { label: 'Low Blood Pressure', color: getComputedStyle(document.documentElement).getPropertyValue('--low'), tip: 'If dizzy, sit/lie down and hydrate. Consult a clinician if persistent.' };
+      }
+      // Normal
+      return { label: 'Normal', color: getComputedStyle(document.documentElement).getPropertyValue('--ok'), tip: 'Great! Keep up healthy habits and measure at the same time daily.' };
+    }
+
+    function check() {
+      const sys = Number(sysEl.value);
+      const dia = Number(diaEl.value);
+      const { label, color, tip } = classifyBP(sys, dia);
+
+      statusLine.innerHTML = `<span class="badge" style="background:${color}">${label}</span> — <strong>${isFinite(sys)?sys:'?'} / ${isFinite(dia)?dia:'?'} mmHg</strong>`;
+      adviceEl.textContent = tip;
+      resBox.hidden = false;
+    }
+
+    function clearAll() {
+      sysEl.value = '';
+      diaEl.value = '';
+      resBox.hidden = true;
+    }
+
+    checkBtn.addEventListener('click', check);
+    clearBtn.addEventListener('click', clearAll);
+
+    // Convenience: pressing Enter checks
+    [sysEl, diaEl].forEach(el => el.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') check();
+    }));
+  </script>
+</body>
+</html>
